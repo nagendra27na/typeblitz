@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>⚡ TypeBlitz — Typing Speed Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Orbitron:wght@700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #06090f;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --border: rgba(255,255,255,0.07);
+    --accent: #f0e040;
+    --accent2: #40e0f0;
+    --accent3: #f040a0;
+    --green: #40f080;
+    --red: #f04040;
+    --text: #e0e8f0;
+    --muted: #506070;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(240,224,64,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240,224,64,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { width: 100%; max-width: 860px; position: relative; z-index: 1; }
+
+  /* ── HEADER ── */
+  header { text-align: center; margin-bottom: 40px; }
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(36px, 7vw, 72px);
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(240,224,64,0.4);
+    animation: flicker 4s ease-in-out infinite;
+  }
+  .logo span { color: var(--accent2); }
+  .tagline { color: var(--muted); font-size: 13px; letter-spacing: 2px; margin-top: 6px; text-transform: uppercase; }
+
+  @keyframes flicker {
+    0%,100% { text-shadow: 0 0 40px rgba(240,224,64,0.4); }
+    92% { text-shadow: 0 0 40px rgba(240,224,64,0.4); }
+    93% { text-shadow: none; }
+    94% { text-shadow: 0 0 40px rgba(240,224,64,0.4); }
+    96% { text-shadow: none; }
+    97% { text-shadow: 0 0 60px rgba(240,224,64,0.6); }
+  }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+
+  /* ── DIFFICULTY ── */
+  .mode-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    justify-content: center;
+  }
+  .mode-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+    letter-spacing: 1px;
+  }
+  .mode-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .mode-btn.active { background: rgba(240,224,64,0.1); border-color: var(--accent); color: var(--accent); }
+
+  /* ── GAME AREA ── */
+  .game-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Timer bar at top */
+  .timer-bar {
+    position: absolute;
+    top: 0; left: 0;
+    height: 3px;
+    background: var(--accent);
+    transition: width .1s linear, background .5s;
+    border-radius: 16px 0 0 0;
+    box-shadow: 0 0 12px rgba(240,224,64,0.6);
+  }
+
+  .word-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(18px, 2.5vw, 24px);
+    line-height: 1.9;
+    margin-bottom: 28px;
+    min-height: 120px;
+    user-select: none;
+  }
+
+  .word-display .char { transition: color .05s; }
+  .char.correct  { color: var(--green); }
+  .char.wrong    { color: var(--red); background: rgba(240,64,64,0.15); border-radius: 2px; }
+  .char.current  { color: var(--accent); background: rgba(240,224,64,0.15); border-radius: 2px; animation: blink .7s step-end infinite; }
+  .char.pending  { color: var(--muted); }
+
+  @keyframes blink { 0%,100% { background: rgba(240,224,64,0.15); } 50% { background: transparent; } }
+
+  .input-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  #type-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .2s;
+    caret-color: var(--accent);
+  }
+  #type-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(240,224,64,0.1); }
+  #type-input.wrong-word { border-color: var(--red); animation: shake .2s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+  .btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 14px 24px;
+    border-radius: 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #fff5a0; transform: translateY(-1px); }
+  .btn:active { transform: scale(0.97); }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 14px 20px;
+    border-radius: 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-outline:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── RESULT OVERLAY ── */
+  .result-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(6,9,15,0.95);
+    border-radius: 16px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    z-index: 10;
+  }
+  .result-overlay.show { display: flex; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:scale(.97)} to{opacity:1;transform:scale(1)} }
+
+  .result-wpm {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 80px;
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    text-shadow: 0 0 40px rgba(240,224,64,0.5);
+  }
+  .result-label { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+  .result-row { display: flex; gap: 32px; }
+  .result-mini { text-align: center; }
+  .result-mini-val { font-family: 'Orbitron', sans-serif; font-size: 22px; color: var(--accent2); }
+  .result-mini-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+  .result-rank { font-size: 28px; }
+  .result-btns { display: flex; gap: 10px; margin-top: 8px; }
+
+  /* ── LEADERBOARD ── */
+  .leaderboard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .lb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: var(--accent2);
+    text-transform: uppercase;
+  }
+  .export-btns { display: flex; gap: 8px; }
+  .export-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+    letter-spacing: 1px;
+    transition: all .2s;
+  }
+  .export-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  #lb-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { color: var(--muted); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 400; }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.02); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .rank-1 td:first-child { color: var(--accent); }
+  .rank-2 td:first-child { color: #c0c0c0; }
+  .rank-3 td:first-child { color: #cd7f32; }
+  .wpm-cell { font-family: 'Orbitron', sans-serif; font-size: 16px; color: var(--accent); }
+  .acc-cell { color: var(--green); }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px;
+  }
+  .badge-easy { background: rgba(64,240,128,0.1); color: var(--green); }
+  .badge-med  { background: rgba(240,224,64,0.1); color: var(--accent); }
+  .badge-hard { background: rgba(240,64,160,0.1); color: var(--accent3); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 12px 24px; border-radius: 8px;
+    font-size: 13px; z-index: 100; opacity: 0;
+    transition: opacity .3s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  @media(max-width:600px) {
+    .stats-bar { grid-template-columns: repeat(2,1fr); }
+    .result-wpm { font-size: 56px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">TYPE<span>BLITZ</span></div>
+    <p class="tagline">How fast can you type? ⚡</p>
+  </header>
+
+  <!-- Live stats -->
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-val" id="wpm-live">0</div><div class="stat-label">WPM</div></div>
+    <div class="stat"><div class="stat-val" id="acc-live">100%</div><div class="stat-label">Accuracy</div></div>
+    <div class="stat"><div class="stat-val" id="time-live">60</div><div class="stat-label">Seconds</div></div>
+    <div class="stat"><div class="stat-val" id="words-live">0</div><div class="stat-label">Words</div></div>
+  </div>
+
+  <!-- Mode selector -->
+  <div class="mode-bar">
+    <button class="mode-btn active" data-mode="easy">Easy</button>
+    <button class="mode-btn" data-mode="medium">Medium</button>
+    <button class="mode-btn" data-mode="hard">Hard</button>
+    <button class="mode-btn" data-time="30">30s</button>
+    <button class="mode-btn active" data-time="60">60s</button>
+    <button class="mode-btn" data-time="120">120s</button>
+  </div>
+
+  <!-- Game area -->
+  <div class="game-area" id="game-area">
+    <div class="timer-bar" id="timer-bar" style="width:100%"></div>
+    <div class="word-display" id="word-display"></div>
+    <div class="input-row">
+      <input type="text" id="type-input" placeholder="Click here and start typing..." autocomplete="off" autocorrect="off" spellcheck="false"/>
+      <button class="btn" id="restart-btn">↺ Restart</button>
+    </div>
+
+    <!-- Result overlay -->
+    <div class="result-overlay" id="result-overlay">
+      <div class="result-label">Final Score</div>
+      <div class="result-wpm" id="result-wpm">0</div>
+      <div class="result-label">Words Per Minute</div>
+      <div class="result-row">
+        <div class="result-mini"><div class="result-mini-val" id="result-acc">0%</div><div class="result-mini-label">Accuracy</div></div>
+        <div class="result-mini"><div class="result-mini-val" id="result-correct">0</div><div class="result-mini-label">Correct</div></div>
+        <div class="result-mini"><div class="result-mini-val" id="result-errors">0</div><div class="result-mini-label">Errors</div></div>
+      </div>
+      <div class="result-rank" id="result-rank"></div>
+      <div class="result-btns">
+        <button class="btn" id="play-again-btn">⚡ Play Again</button>
+        <button class="btn-outline" id="save-btn">💾 Save Score</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboard -->
+  <div class="leaderboard">
+    <div class="lb-header">
+      <div class="section-title">🏆 Leaderboard</div>
+      <div class="export-btns">
+        <button class="export-btn" id="export-json">↓ JSON</button>
+        <button class="export-btn" id="export-csv">↓ CSV</button>
+        <button class="export-btn" id="clear-btn">🗑 Clear</button>
+      </div>
+    </div>
+    <div id="lb-empty">No scores yet — finish a game and save your score!</div>
+    <table id="lb-table" style="display:none">
+      <thead>
+        <tr><th>#</th><th>WPM</th><th>Accuracy</th><th>Mode</th><th>Time</th><th>Date</th></tr>
+      </thead>
+      <tbody id="lb-body"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── WORD BANKS ────────────────────────────────────────────
+const WORDS = {
+  easy: [
+    "the","a","is","in","it","of","to","and","he","she","we","you","but",
+    "for","or","so","do","go","no","up","on","at","as","by","be","an",
+    "cat","dog","run","sit","hat","sun","big","red","old","new","day","way",
+    "get","put","let","saw","was","had","has","can","man","men","one","two"
+  ],
+  medium: [
+    "about","above","after","again","along","also","another","around","because",
+    "before","being","below","between","both","came","come","could","does",
+    "during","each","even","every","first","found","from","going","great",
+    "group","hand","have","hear","here","high","however","important","into",
+    "just","keep","large","last","later","learn","left","like","little","live",
+    "long","look","made","make","many","might","more","most","move","much",
+    "must","name","near","never","next","night","often","only","open","other",
+    "over","place","point","right","same","seem","show","since","small","some"
+  ],
+  hard: [
+    "algorithm","anonymous","approximately","architecture","authentication",
+    "automatically","breakthrough","bureaucracy","capabilities","circumstances",
+    "collaboration","complexity","comprehension","consciousness","continuously",
+    "controversial","cryptography","dependencies","deteriorating","disambiguation",
+    "electromagnetic","approximately","infrastructure","initialization","instantaneous",
+    "interoperability","interpretation","introspection","investigation","jurisdiction",
+    "logarithm","metamorphosis","optimization","parallelization","perpendicular",
+    "philosophical","photosynthesis","predominantly","prerequisites","reconnaissance",
+    "restructuring","revolutionary","simultaneously","sophisticated","specification",
+    "straightforward","subconsciously","synchronization","transformation","unprecedented"
+  ]
+};
+
+// ─── STATE ────────────────────────────────────────────────
+let state = {
+  mode:        "easy",
+  timeLimit:   60,
+  timeLeft:    60,
+  running:     false,
+  started:     false,
+  words:       [],
+  currentIdx:  0,
+  typedChars:  0,
+  correctChars:0,
+  errorCount:  0,
+  correctWords:0,
+  timer:       null,
+};
+
+let scores = JSON.parse(localStorage.getItem("typeblitz_scores") || "[]");
+
+// ─── GENERATE TEXT ────────────────────────────────────────
+function generateWords(mode, count = 80) {
+  const pool = WORDS[mode];
+  return Array.from({length: count}, () => pool[Math.floor(Math.random() * pool.length)]);
+}
+
+// ─── RENDER WORD DISPLAY ──────────────────────────────────
+function renderDisplay() {
+  const display = document.getElementById("word-display");
+  display.innerHTML = "";
+
+  state.words.forEach((word, wIdx) => {
+    const wordSpan = document.createElement("span");
+    wordSpan.style.marginRight = "10px";
+    wordSpan.style.display = "inline-block";
+
+    word.split("").forEach((ch, cIdx) => {
+      const charSpan = document.createElement("span");
+      charSpan.className = "char pending";
+      charSpan.textContent = ch;
+      charSpan.id = `c-${wIdx}-${cIdx}`;
+      wordSpan.appendChild(charSpan);
+    });
+
+    display.appendChild(wordSpan);
+  });
+
+  highlightCurrent();
+}
+
+function highlightCurrent() {
+  const input = document.getElementById("type-input");
+  const typed  = input.value;
+  const word   = state.words[state.currentIdx] || "";
+
+  // Update chars for current word
+  word.split("").forEach((ch, i) => {
+    const el = document.getElementById(`c-${state.currentIdx}-${i}`);
+    if (!el) return;
+    if (i < typed.length) {
+      el.className = "char " + (typed[i] === ch ? "correct" : "wrong");
+    } else if (i === typed.length) {
+      el.className = "char current";
+    } else {
+      el.className = "char pending";
+    }
+  });
+
+  // Scroll to keep current word visible
+  const wordEls = document.getElementById("word-display").children;
+  if (wordEls[state.currentIdx]) {
+    wordEls[state.currentIdx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+// ─── TIMER ────────────────────────────────────────────────
+function startTimer() {
+  state.running = true;
+  state.timer = setInterval(() => {
+    state.timeLeft--;
+    updateStats();
+    updateTimerBar();
+    if (state.timeLeft <= 0) endGame();
+  }, 1000);
+}
+
+function updateTimerBar() {
+  const bar  = document.getElementById("timer-bar");
+  const pct  = (state.timeLeft / state.timeLimit) * 100;
+  bar.style.width = pct + "%";
+  if (pct < 25)      bar.style.background = "var(--red)";
+  else if (pct < 50) bar.style.background = "var(--accent)";
+  else               bar.style.background = "var(--accent)";
+}
+
+function updateStats() {
+  const elapsed = state.timeLimit - state.timeLeft;
+  const wpm     = elapsed > 0 ? Math.round((state.correctWords / elapsed) * 60) : 0;
+  const total   = state.typedChars;
+  const acc     = total > 0 ? Math.round((state.correctChars / total) * 100) : 100;
+
+  document.getElementById("wpm-live").textContent   = wpm;
+  document.getElementById("acc-live").textContent   = acc + "%";
+  document.getElementById("time-live").textContent  = state.timeLeft;
+  document.getElementById("words-live").textContent = state.correctWords;
+}
+
+// ─── END GAME ─────────────────────────────────────────────
+function endGame() {
+  clearInterval(state.timer);
+  state.running = false;
+
+  const elapsed = state.timeLimit;
+  const wpm     = Math.round((state.correctWords / elapsed) * 60);
+  const acc     = state.typedChars > 0
+    ? Math.round((state.correctChars / state.typedChars) * 100) : 100;
+
+  document.getElementById("result-wpm").textContent     = wpm;
+  document.getElementById("result-acc").textContent     = acc + "%";
+  document.getElementById("result-correct").textContent = state.correctWords;
+  document.getElementById("result-errors").textContent  = state.errorCount;
+  document.getElementById("result-rank").textContent    = getRank(wpm);
+
+  document.getElementById("result-overlay").classList.add("show");
+  document.getElementById("type-input").disabled = true;
+
+  // Store pending score
+  window._pendingScore = { wpm, acc, mode: state.mode, time: state.timeLimit };
+}
+
+function getRank(wpm) {
+  if (wpm >= 100) return "🏆 Legend";
+  if (wpm >= 80)  return "🔥 Expert";
+  if (wpm >= 60)  return "⚡ Advanced";
+  if (wpm >= 40)  return "💪 Intermediate";
+  if (wpm >= 20)  return "🌱 Beginner";
+  return "🐢 Keep Practicing";
+}
+
+// ─── RESET ────────────────────────────────────────────────
+function resetGame() {
+  clearInterval(state.timer);
+  state.timeLeft    = state.timeLimit;
+  state.running     = false;
+  state.started     = false;
+  state.currentIdx  = 0;
+  state.typedChars  = 0;
+  state.correctChars = 0;
+  state.errorCount  = 0;
+  state.correctWords = 0;
+  state.words       = generateWords(state.mode);
+
+  const input = document.getElementById("type-input");
+  input.value = "";
+  input.disabled = false;
+  input.placeholder = "Click here and start typing...";
+  input.focus();
+
+  document.getElementById("result-overlay").classList.remove("show");
+  document.getElementById("timer-bar").style.width = "100%";
+  document.getElementById("timer-bar").style.background = "var(--accent)";
+  document.getElementById("wpm-live").textContent   = "0";
+  document.getElementById("acc-live").textContent   = "100%";
+  document.getElementById("time-live").textContent  = state.timeLimit;
+  document.getElementById("words-live").textContent = "0";
+
+  renderDisplay();
+}
+
+// ─── INPUT HANDLER ────────────────────────────────────────
+document.getElementById("type-input").addEventListener("input", (e) => {
+  if (!state.running && !state.started) {
+    state.started = true;
+    startTimer();
+  }
+  if (!state.running) return;
+
+  const val  = e.target.value;
+  const word = state.words[state.currentIdx];
+
+  // Word completed (space pressed)
+  if (val.endsWith(" ")) {
+    const typed = val.trim();
+    if (typed === word) {
+      state.correctWords++;
+      // Mark all chars correct
+      word.split("").forEach((_, i) => {
+        const el = document.getElementById(`c-${state.currentIdx}-${i}`);
+        if (el) el.className = "char correct";
+      });
+    } else {
+      state.errorCount++;
+      e.target.classList.add("wrong-word");
+      setTimeout(() => e.target.classList.remove("wrong-word"), 200);
+    }
+    state.typedChars  += typed.length;
+    state.correctChars += typed.split("").filter((c, i) => c === (word[i] || "")).length;
+    state.currentIdx++;
+    e.target.value = "";
+
+    if (state.currentIdx >= state.words.length) {
+      state.words = [...state.words, ...generateWords(state.mode, 30)];
+      renderDisplay();
+    }
+    highlightCurrent();
+    updateStats();
+    return;
+  }
+
+  highlightCurrent();
+});
+
+// ─── SAVE SCORE ───────────────────────────────────────────
+document.getElementById("save-btn").addEventListener("click", () => {
+  if (!window._pendingScore) return;
+  const s = window._pendingScore;
+  scores.unshift({
+    ...s,
+    date: new Date().toLocaleString(),
+    id:   Date.now(),
+  });
+  scores = scores.slice(0, 50); // keep top 50
+  localStorage.setItem("typeblitz_scores", JSON.stringify(scores));
+  renderLeaderboard();
+  showToast("✅ Score saved!");
+  document.getElementById("save-btn").disabled = true;
+});
+
+// ─── LEADERBOARD ──────────────────────────────────────────
+function renderLeaderboard() {
+  const sorted = [...scores].sort((a, b) => b.wpm - a.wpm);
+  if (sorted.length === 0) {
+    document.getElementById("lb-empty").style.display = "block";
+    document.getElementById("lb-table").style.display = "none";
+    return;
+  }
+  document.getElementById("lb-empty").style.display = "none";
+  document.getElementById("lb-table").style.display = "table";
+
+  const tbody = document.getElementById("lb-body");
+  tbody.innerHTML = "";
+  sorted.forEach((s, i) => {
+    const modeClass = s.mode === "easy" ? "badge-easy" : s.mode === "medium" ? "badge-med" : "badge-hard";
+    tbody.innerHTML += `
+      <tr class="rank-${i+1}">
+        <td>${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</td>
+        <td class="wpm-cell">${s.wpm}</td>
+        <td class="acc-cell">${s.acc}%</td>
+        <td><span class="badge ${modeClass}">${s.mode}</span></td>
+        <td>${s.time}s</td>
+        <td style="color:var(--muted);font-size:11px">${s.date}</td>
+      </tr>`;
+  });
+}
+
+// ─── EXPORT JSON ──────────────────────────────────────────
+document.getElementById("export-json").addEventListener("click", () => {
+  if (!scores.length) { showToast("⚠️ No scores to export"); return; }
+  const data = JSON.stringify({
+    exported_at: new Date().toISOString(),
+    total_scores: scores.length,
+    best_wpm: Math.max(...scores.map(s => s.wpm)),
+    scores: [...scores].sort((a,b) => b.wpm - a.wpm)
+  }, null, 2);
+  download("typeblitz_scores.json", data, "application/json");
+  showToast("📦 JSON exported!");
+});
+
+// ─── EXPORT CSV ───────────────────────────────────────────
+document.getElementById("export-csv").addEventListener("click", () => {
+  if (!scores.length) { showToast("⚠️ No scores to export"); return; }
+  const sorted = [...scores].sort((a, b) => b.wpm - a.wpm);
+  const rows   = [["Rank","WPM","Accuracy","Mode","Time(s)","Date"]];
+  sorted.forEach((s, i) => rows.push([i+1, s.wpm, s.acc+"%", s.mode, s.time, s.date]));
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(",")).join("\n");
+  download("typeblitz_scores.csv", csv, "text/csv");
+  showToast("📊 CSV exported!");
+});
+
+// ─── CLEAR ────────────────────────────────────────────────
+document.getElementById("clear-btn").addEventListener("click", () => {
+  if (!confirm("Clear all scores?")) return;
+  scores = [];
+  localStorage.removeItem("typeblitz_scores");
+  renderLeaderboard();
+  showToast("🗑 Scores cleared");
+});
+
+// ─── HELPER: DOWNLOAD ─────────────────────────────────────
+function download(filename, content, type) {
+  const a   = document.createElement("a");
+  a.href    = URL.createObjectURL(new Blob([content], { type }));
+  a.download = filename;
+  a.click();
+}
+
+// ─── TOAST ────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+// ─── MODE/TIME BUTTONS ────────────────────────────────────
+document.querySelectorAll(".mode-btn[data-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn[data-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.mode = btn.dataset.mode;
+    resetGame();
+  });
+});
+
+document.querySelectorAll(".mode-btn[data-time]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn[data-time]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.timeLimit = parseInt(btn.dataset.time);
+    state.timeLeft  = state.timeLimit;
+    resetGame();
+  });
+});
+
+document.getElementById("restart-btn").addEventListener("click", resetGame);
+document.getElementById("play-again-btn").addEventListener("click", resetGame);
+
+// ─── INIT ─────────────────────────────────────────────────
+resetGame();
+renderLeaderboard();
+</script>
+</body>
+</html>
